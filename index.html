@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prison Professors — CorrLinks Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✉️</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700;800&family=Libre+Franklin:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.12.7/Recharts.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Libre Franklin','Nunito Sans',system-ui,sans-serif;background:#FAFAF8;color:#4A4640;min-height:100vh}
+input,select,button,textarea{font-family:inherit}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#F5F3EF}
+::-webkit-scrollbar-thumb{background:#E2DED6;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#B5B0A8}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.toast{animation:fadeIn 0.25s ease}
+.card-enter{animation:slideUp 0.3s ease}
+table{border-collapse:collapse;width:100%}
+@media(max-width:768px){
+  .grid-stats{grid-template-columns:1fr 1fr !important}
+  .grid-2col{grid-template-columns:1fr !important}
+  .grid-3col{grid-template-columns:1fr !important}
+  .grid-form{grid-template-columns:1fr !important}
+  .tab-bar{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tab-bar-inner{min-width:max-content}
+  .header-flex{flex-direction:column;align-items:flex-start !important}
+}
+@media print{
+  .no-print{display:none !important}
+  body{background:#fff}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useMemo,useEffect,useCallback} = React;
+const {BarChart,Bar,XAxis,YAxis,Tooltip,ResponsiveContainer,PieChart,Pie,Cell,AreaChart,Area,CartesianGrid} = Recharts;
+
+// ── Design Tokens ──
+const C={
+  bg:"#FAFAF8",surface:"#FFFFFF",warm:"#F5F3EF",cream:"#EDE9E0",
+  border:"#E2DED6",borderLight:"#EEEAE3",
+  ink:"#1A1917",heading:"#2D2A26",body:"#4A4640",muted:"#8A857D",faint:"#B5B0A8",
+  accent:"#C4572A",accentLight:"#D4734A",accentBg:"#FDF4F0",
+  green:"#3D7A4A",greenBg:"#F0F7F1",
+  gold:"#B8860B",goldBg:"#FFF8E7",
+  blue:"#3B6B9E",blueBg:"#F0F5FA",
+  red:"#C0392B",redBg:"#FDF0EE",
+  purple:"#7B5EA7",purpleBg:"#F5F0FA",
+};
+const RING=[C.accent,C.green,C.gold,C.blue,C.purple,"#D4734A","#5A9B68","#3B6B9E",C.red,"#B8860B","#7B5EA7","#8A857D"];
+const TYPES=["Profile Update","Journal Entry","Workshop Creation","Workshop Follow-Up","Goal Setting","Resume/Career","Education Plan","General Check-In","Resource Request","Reentry Planning","Legal Support","Family Communication"];
+const STATUSES=["Completed","In Progress","Pending","Waiting on Inmate"];
+const FACILITIES=[
+  "FPC Alderson","FCI Aliceville","FCC Allenwood","FCI Ashland","FCI Atlanta",
+  "USP Atwater","FCI Bastrop","FCC Beaumont","FCI Beckley","FCI Bennettsville",
+  "FCI Berlin","USP Big Sandy","FCI Big Spring","MDC Brooklyn","FPC Bryan",
+  "FCC Butner","USP Canaan","FMC Carswell","MCC Chicago","FCC Coleman",
+  "FCI Cumberland","FCI Danbury","FMC Devens","FCI Dublin","FPC Duluth",
+  "FCI Edgefield","FCI El Reno","FCI Elkton","FCI Englewood","FCI Estill",
+  "FCI Fairton","FCC Florence","FCC Forrest City","FCI Fort Dix","FMC Fort Worth",
+  "FCI Gilmer","FCI Greenville","MDC Guaynabo","FCC Hazelton","FCI Herlong",
+  "FDC Honolulu","FDC Houston","FCI Jesup","FCI La Tuna","FCI Leavenworth",
+  "USP Lee","FCI Lewisburg","FMC Lexington","FCC Lompoc","FCI Loretto",
+  "MDC Los Angeles","FCI Manchester","FCI Marianna","FCI Marion","USP McCreary",
+  "FCI McDowell","FCI McKean","FCI Memphis","FCI Mendota","FCI Miami",
+  "FDC Miami","FCI Milan","FPC Montgomery","FPC Morgantown","MCC New York",
+  "FCC Oakdale","FTC Oklahoma City","FCI Otisville","FCI Oxford","FCI Pekin",
+  "FPC Pensacola","FCC Petersburg","FDC Philadelphia","FCI Phoenix","FCC Pollock",
+  "FCI Ray Brook","FMC Rochester","FCI Safford","MCC San Diego","FCI Sandstone",
+  "FCI Schuylkill","FCI Seagoville","FDC SeaTac","FCI Sheridan","MCFP Springfield",
+  "FCI Talladega","FCI Tallahassee","FCI Terminal Island","FCC Terre Haute",
+  "FCI Texarkana","FCI Thomson","FCI Three Rivers","FCC Tucson","FCC Victorville",
+  "FCI Waseca","FCI Williamsburg","FPC Yankton","FCC Yazoo City",
+  "RRM Atlanta","RRM Baltimore","RRM Chicago","RRM Cincinnati","RRM Dallas",
+  "RRM Detroit","RRM Kansas City","RRM Long Beach","RRM Miami","RRM Minneapolis",
+  "RRM Montgomery","RRM Nashville","RRM New York","RRM Orlando","RRM Philadelphia",
+  "RRM Phoenix","RRM Pittsburgh","RRM Raleigh","RRM Sacramento","RRM San Antonio",
+  "RRM Seattle","RRM St Louis"
+];
+
+// ── Storage ──
+function loadLS(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch{return fallback}}
+function saveLS(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch(e){console.error(e)}}
+
+// ── Utils ──
+function pct(n,d){return d===0?0:Math.round(n/d*1000)/10}
+function hrs(m){return Math.round(m/60*10)/10}
+function fmtDate(d){if(!d)return"";const dt=new Date(d);return `${dt.getMonth()+1}/${dt.getDate()}/${dt.getFullYear()}`}
+function daysBetween(a,b){return Math.floor((new Date(b)-new Date(a))/864e5)}
+function today(){return new Date().toISOString().split("T")[0]}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function toCSV(rows,headers){
+  const esc=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  return[headers.map(esc).join(","),...rows.map(r=>headers.map(h=>esc(r[h]??"")).join(","))].join("\n");
+}
+function downloadFile(content,filename,type="text/csv"){
+  const b=new Blob([content],{type});const a=document.createElement("a");
+  a.href=URL.createObjectURL(b);a.download=filename;a.click();URL.revokeObjectURL(a.href);
+}
+
+// ── Components ──
+function KPI({label,value,sub,color,icon}){
+  return React.createElement("div",{className:"card-enter",style:{background:C.surface,border:`1px solid ${C.border}`,borderRadius:10,padding:"16px 18px",position:"relative"}},
+    React.createElement("div",{style:{fontSize:11,color:C.muted,fontWeight:600,textTransform:"uppercase",letterSpacing:0.8,marginBottom:6,display:"flex",alignItems:"center",gap:6}},
+      React.createElement("span",null,icon),label),
+    React.createElement("div",{style:{fontSize:28,fontWeight:800,color:color||C.ink,fontFamily:"'Source Serif 4',Georgia,serif"}},value),
+    sub&&React.createElement("div",{style:{fontSize:11,color:C.muted,marginTop:3}},sub)
+  );
+}
+
+function Btn({children,onClick,variant="primary",small,style:s}){
+  const base={border:"none",borderRadius:7,fontWeight:600,cursor:"pointer",fontFamily:"inherit",transition:"all 0.15s",fontSize:small?12:13,padding:small?"5px 12px":"9px 18px"};
+  const variants={
+    primary:{background:C.accent,color:"#fff"},
+    secondary:{background:C.warm,color:C.body,border:`1px solid ${C.border}`},
+    ghost:{background:"transparent",color:C.muted},
+    danger:{background:C.redBg,color:C.red},
+    success:{background:C.greenBg,color:C.green},
+  };
+  return React.createElement("button",{onClick,style:{...base,...variants[variant],...s}},children);
+}
+
+function Input({label,...props}){
+  return React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:4}},
+    label&&React.createElement("label",{style:{fontSize:11,fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:0.5}},label),
+    React.createElement("input",{...props,style:{padding:"9px 12px",borderRadius:7,border:`1.5px solid ${C.border}`,fontSize:13,fontFamily:"inherit",outline:"none",background:C.surface,color:C.ink,...(props.style||{})}})
+  );
+}
+
+function Select({label,options,...props}){
+  return React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:4}},
+    label&&React.createElement("label",{style:{fontSize:11,fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:0.5}},label),
+    React.createElement("select",{...props,style:{padding:"9px 12px",borderRadius:7,border:`1.5px solid ${C.border}`,fontSize:13,fontFamily:"inherit",outline:"none",background:C.surface,color:C.ink,...(props.style||{})}},
+      options.map(o=>React.createElement("option",{key:o,value:o},o)))
+  );
+}
+
+function Pill({children,bg,color}){
+  return React.createElement("span",{style:{background:bg,color,padding:"2px 9px",borderRadius:20,fontSize:11,fontWeight:600,whiteSpace:"nowrap",display:"inline-block"}},children);
+}
+
+function MiniBar({value,max,color}){
+  return React.createElement("div",{style:{background:C.borderLight,borderRadius:3,height:5,width:60,overflow:"hidden",display:"inline-block",verticalAlign:"middle",marginLeft:6}},
+    React.createElement("div",{style:{background:color,height:"100%",width:`${max===0?0:Math.min(100,value/max*100)}%`,borderRadius:3}})
+  );
+}
+
+function Card({children,style:s}){
+  return React.createElement("div",{className:"card-enter",style:{background:C.surface,border:`1px solid ${C.border}`,borderRadius:10,padding:20,...s}},children);
+}
+
+function Section({title,icon,children,actions}){
+  return React.createElement("div",{style:{marginBottom:24}},
+    React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}},
+      React.createElement("div",{style:{display:"flex",alignItems:"center",gap:8}},
+        React.createElement("span",{style:{fontSize:16}},icon),
+        React.createElement("h2",{style:{margin:0,fontSize:15,fontWeight:700,color:C.heading,fontFamily:"'Source Serif 4',Georgia,serif"}},title)),
+      actions),
+    children);
+}
+
+function Modal({title,onClose,children}){
+  return React.createElement("div",{style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:20},onClick:onClose},
+    React.createElement("div",{onClick:e=>e.stopPropagation(),style:{background:C.surface,borderRadius:14,padding:28,maxWidth:560,width:"100%",maxHeight:"85vh",overflow:"auto",boxShadow:"0 20px 60px rgba(0,0,0,0.2)"}},
+      React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}},
+        React.createElement("h3",{style:{margin:0,fontSize:17,fontWeight:700,color:C.heading,fontFamily:"'Source Serif 4',Georgia,serif"}},title),
+        React.createElement(Btn,{variant:"ghost",small:true,onClick:onClose},"✕")),
+      children));
+}
+
+function EmptyState({icon,title,sub,action}){
+  return React.createElement("div",{style:{textAlign:"center",padding:"48px 20px",color:C.muted}},
+    React.createElement("div",{style:{fontSize:36,marginBottom:12}},icon),
+    React.createElement("div",{style:{fontSize:15,fontWeight:600,color:C.body,marginBottom:4}},title),
+    React.createElement("div",{style:{fontSize:13,marginBottom:16}},sub),
+    action);
+}
+
+// ── Forms ──
+function LogInteractionForm({inmates,onSubmit}){
+  const[form,setForm]=useState({inmateId:inmates[0]?.id||"",date:today(),type:TYPES[0],minutes:15,status:"Completed",notes:"",followUp:false});
+  const set=(k,v)=>setForm(f=>({...f,[k]:v}));
+  return React.createElement("div",{className:"grid-form",style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12}},
+    React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:4}},
+      React.createElement("label",{style:{fontSize:11,fontWeight:600,color:C.muted,textTransform:"uppercase",letterSpacing:0.5}},"Inmate"),
+      React.createElement("select",{value:form.inmateId,onChange:e=>set("inmateId",e.target.value),style:{padding:"9px 12px",borderRadius:7,border:`1.5px solid ${C.border}`,fontSize:13,fontFamily:"inherit",background:C.surface}},
+        inmates.map(i=>React.createElement("option",{key:i.id,value:i.id},i.name)))),
+    React.createElement(Input,{label:"Date",type:"date",value:form.date,onChange:e=>set("date",e.target.value)}),
+    React.createElement(Select,{label:"Interaction Type",options:TYPES,value:form.type,onChange:e=>set("type",e.target.value)}),
+    React.createElement(Input,{label:"Minutes Spent",type:"number",min:1,value:form.minutes,onChange:e=>set("minutes",parseInt(e.target.value)||0)}),
+    React.createElement(Select,{label:"Status",options:STATUSES,value:form.status,onChange:e=>set("status",e.target.value)}),
+    React.createElement("div",{style:{display:"flex",alignItems:"end",gap:12}},
+      React.createElement("label",{style:{display:"flex",alignItems:"center",gap:6,fontSize:13,color:C.body,cursor:"pointer"}},
+        React.createElement("input",{type:"checkbox",checked:form.followUp,onChange:e=>set("followUp",e.target.checked),style:{accentColor:C.accent}}),
+        "Follow-up needed")),
+    React.createElement("div",{style:{gridColumn:"1 / -1"}},
+      React.createElement(Input,{label:"Notes / Description",placeholder:"e.g. Updated education section, reviewed journal entry...",value:form.notes,onChange:e=>set("notes",e.target.value),style:{width:"100%"}})),
+    React.createElement("div",{style:{gridColumn:"1 / -1",display:"flex",justifyContent:"flex-end",gap:8,marginTop:8}},
+      React.createElement(Btn,{onClick:()=>{if(form.inmateId){onSubmit(form);setForm({inmateId:inmates[0]?.id||"",date:today(),type:TYPES[0],minutes:15,status:"Completed",notes:"",followUp:false})}}},"✉ Log Interaction"))
+  );
+}
+
+function AddInmateForm({onSubmit,onCancel}){
+  const[form,setForm]=useState({name:"",corrlinksId:"",facility:FACILITIES[0],profileUrl:""});
+  const set=(k,v)=>setForm(f=>({...f,[k]:v}));
+  return React.createElement("div",{style:{display:"grid",gap:12}},
+    React.createElement(Input,{label:"Full Name",placeholder:"e.g. Marcus Johnson",value:form.name,onChange:e=>set("name",e.target.value)}),
+    React.createElement(Input,{label:"CorrLinks / BOP ID",placeholder:"e.g. BOP-12345",value:form.corrlinksId,onChange:e=>set("corrlinksId",e.target.value)}),
+    React.createElement(Select,{label:"Facility",options:FACILITIES,value:form.facility,onChange:e=>set("facility",e.target.value)}),
+    React.createElement(Input,{label:"Profile URL",placeholder:"prisonprofessors.org/alumni/firstname-lastname",value:form.profileUrl,onChange:e=>set("profileUrl",e.target.value)}),
+    React.createElement("div",{style:{display:"flex",justifyContent:"flex-end",gap:8,marginTop:8}},
+      React.createElement(Btn,{variant:"secondary",onClick:onCancel},"Cancel"),
+      React.createElement(Btn,{onClick:()=>form.name&&onSubmit(form),style:{opacity:form.name?1:0.5}},"+ Add Participant"))
+  );
+}
+
+function EditInmateForm({inmate,onSubmit,onCancel}){
+  const[form,setForm]=useState({name:inmate.name,corrlinksId:inmate.corrlinksId||"",facility:inmate.facility,profileUrl:inmate.profileUrl||""});
+  const set=(k,v)=>setForm(f=>({...f,[k]:v}));
+  return React.createElement("div",{style:{display:"grid",gap:12}},
+    React.createElement(Input,{label:"Full Name",value:form.name,onChange:e=>set("name",e.target.value)}),
+    React.createElement(Input,{label:"CorrLinks / BOP ID",value:form.corrlinksId,onChange:e=>set("corrlinksId",e.target.value)}),
+    React.createElement(Select,{label:"Facility",options:FACILITIES,value:form.facility,onChange:e=>set("facility",e.target.value)}),
+    React.createElement(Input,{label:"Profile URL",value:form.profileUrl,onChange:e=>set("profileUrl",e.target.value)}),
+    React.createElement("div",{style:{display:"flex",justifyContent:"flex-end",gap:8,marginTop:8}},
+      React.createElement(Btn,{variant:"secondary",onClick:onCancel},"Cancel"),
+      React.createElement(Btn,{onClick:()=>form.name&&onSubmit(form)},"Save Changes"))
+  );
+}
+
+// ═══════════════════════════════════════════
+// MAIN APP
+// ═══════════════════════════════════════════
+function App(){
+  const[tab,setTab]=useState("dashboard");
+  const[inmates,setInmates]=useState(()=>loadLS("pp-inmates",[]));
+  const[interactions,setInteractions]=useState(()=>loadLS("pp-interactions",[]));
+  const[showAddInmate,setShowAddInmate]=useState(false);
+  const[showExport,setShowExport]=useState(false);
+  const[toast,setToast]=useState(null);
+  const[searchTerm,setSearchTerm]=useState("");
+  const[filterFacility,setFilterFacility]=useState("All");
+  const[sortBy,setSortBy]=useState("engagementScore");
+  const[sortDir,setSortDir]=useState("desc");
+  const[editingInmate,setEditingInmate]=useState(null);
+  const[showBulkAdd,setShowBulkAdd]=useState(false);
+
+  useEffect(()=>{saveLS("pp-inmates",inmates)},[inmates]);
+  useEffect(()=>{saveLS("pp-interactions",interactions)},[interactions]);
+
+  const flash=msg=>{setToast(msg);setTimeout(()=>setToast(null),2500)};
+
+  const addInmate=inmate=>{
+    setInmates(prev=>[...prev,{...inmate,id:uid(),createdAt:today()}]);
+    flash(`✓ Added ${inmate.name}`);setShowAddInmate(false);
+  };
+  const updateInmate=(id,updates)=>{
+    setInmates(prev=>prev.map(i=>i.id===id?{...i,...updates}:i));
+    flash("✓ Updated");setEditingInmate(null);
+  };
+  const removeInmate=id=>{
+    const name=inmates.find(i=>i.id===id)?.name;
+    setInmates(prev=>prev.filter(i=>i.id!==id));
+    setInteractions(prev=>prev.filter(i=>i.inmateId!==id));
+    flash(`Removed ${name}`);
+  };
+  const addInteraction=entry=>{
+    setInteractions(prev=>[{...entry,id:uid(),createdAt:today()},...prev]);
+    flash("✓ Interaction logged");
+  };
+  const removeInteraction=id=>{
+    setInteractions(prev=>prev.filter(i=>i.id!==id));
+    flash("Removed");
+  };
+  const bulkAddInmates=text=>{
+    const lines=text.split("\n").map(l=>l.trim()).filter(Boolean);
+    let count=0;
+    const newInmates=[];
+    lines.forEach(line=>{
+      const parts=line.split(/[,\t]+/).map(s=>s.trim());
+      if(parts[0]){
+        newInmates.push({id:uid(),name:parts[0],corrlinksId:parts[1]||"",facility:parts[2]||FACILITIES[0],profileUrl:parts[3]||"",createdAt:today()});
+        count++;
+      }
+    });
+    setInmates(prev=>[...prev,...newInmates]);
+    flash(`✓ Added ${count} participants`);
+    setShowBulkAdd(false);
+  };
+
+  // ── Analytics ──
+  const analytics=useMemo(()=>{
+    const total=inmates.length;
+    const withInts=new Set(interactions.map(i=>i.inmateId));
+    const active=inmates.filter(i=>withInts.has(i.id)).length;
+    const inactive=total-active;
+    const participationRate=pct(active,total);
+    const totalMin=interactions.reduce((s,e)=>s+(e.minutes||0),0);
+    const totalHrs=hrs(totalMin);
+    const avgPerInmate=active>0?Math.round(interactions.length/active*10)/10:0;
+    const avgMin=interactions.length>0?Math.round(totalMin/interactions.length):0;
+    const completed=interactions.filter(e=>e.status==="Completed").length;
+    const pending=interactions.filter(e=>e.followUp&&e.status!=="Completed").length;
+
+    const byType={};
+    TYPES.forEach(t=>byType[t]={count:0,minutes:0});
+    interactions.forEach(e=>{if(byType[e.type]){byType[e.type].count++;byType[e.type].minutes+=e.minutes||0}});
+    const typeData=Object.entries(byType).map(([name,v])=>({name,count:v.count,hours:hrs(v.minutes)})).filter(t=>t.count>0).sort((a,b)=>b.count-a.count);
+
+    const byStatus={};
+    interactions.forEach(e=>{byStatus[e.status]=(byStatus[e.status]||0)+1});
+    const statusData=Object.entries(byStatus).map(([name,value])=>({name,value}));
+
+    const inmateStats=inmates.map(inmate=>{
+      const myInts=interactions.filter(e=>e.inmateId===inmate.id);
+      const myMin=myInts.reduce((s,e)=>s+(e.minutes||0),0);
+      const comp=myInts.filter(e=>e.status==="Completed").length;
+      const types=[...new Set(myInts.map(e=>e.type))];
+      const sorted=[...myInts].sort((a,b)=>new Date(b.date)-new Date(a.date));
+      const lastDate=sorted[0]?.date||null;
+      const daysSince=lastDate?daysBetween(lastDate,today()):999;
+      return{
+        ...inmate,totalInteractions:myInts.length,totalMinutes:myMin,totalHours:hrs(myMin),
+        completedCount:comp,completionRate:pct(comp,myInts.length),
+        typesDiversity:types.length,lastContact:lastDate,daysSinceLast:daysSince,
+        engagementScore:Math.max(0,Math.round((myInts.length*3)+(myMin*0.5)+(comp*2)+(types.length*5)-(daysSince*0.2))),
+      };
+    });
+
+    const sortedByScore=[...inmateStats].sort((a,b)=>b.engagementScore-a.engagementScore);
+    const top10=sortedByScore.filter(i=>i.totalInteractions>0).slice(0,10);
+    const needsAttention=inmateStats.filter(i=>i.daysSinceLast>30||i.totalInteractions===0).sort((a,b)=>b.daysSinceLast-a.daysSinceLast);
+    const zeroContact=inmateStats.filter(i=>i.totalInteractions===0);
+
+    const byFacility={};
+    inmates.forEach(i=>{
+      if(!byFacility[i.facility])byFacility[i.facility]={name:i.facility,total:0,active:0,interactions:0,minutes:0};
+      byFacility[i.facility].total++;
+      if(withInts.has(i.id))byFacility[i.facility].active++;
+    });
+    interactions.forEach(e=>{
+      const inm=inmates.find(i=>i.id===e.inmateId);
+      if(inm&&byFacility[inm.facility]){byFacility[inm.facility].interactions++;byFacility[inm.facility].minutes+=e.minutes||0}
+    });
+    const facilityData=Object.values(byFacility).map(f=>({...f,hours:hrs(f.minutes),participationRate:pct(f.active,f.total)})).sort((a,b)=>b.interactions-a.interactions);
+
+    const byMonth={};
+    interactions.forEach(e=>{
+      const d=new Date(e.date);const key=d.toLocaleString("default",{month:"short",year:"2-digit"});
+      if(!byMonth[key])byMonth[key]={month:key,interactions:0,hours:0,ts:d.getTime()};
+      byMonth[key].interactions++;byMonth[key].hours+=(e.minutes||0)/60;
+    });
+    const monthData=Object.values(byMonth).sort((a,b)=>a.ts-b.ts).map(m=>({...m,hours:Math.round(m.hours*10)/10}));
+
+    return{total,active,inactive,participationRate,totalInteractions:interactions.length,totalMin,totalHrs,avgPerInmate,avgMin,completed,pending,typeData,statusData,inmateStats,top10,needsAttention,zeroContact,facilityData,monthData};
+  },[inmates,interactions]);
+
+  const filteredInmates=useMemo(()=>{
+    let list=analytics.inmateStats;
+    if(filterFacility!=="All")list=list.filter(i=>i.facility===filterFacility);
+    if(searchTerm)list=list.filter(i=>i.name.toLowerCase().includes(searchTerm.toLowerCase())||(i.corrlinksId||"").includes(searchTerm));
+    return[...list].sort((a,b)=>sortDir==="desc"?(b[sortBy]??0)-(a[sortBy]??0):(a[sortBy]??0)-(b[sortBy]??0));
+  },[analytics.inmateStats,filterFacility,searchTerm,sortBy,sortDir]);
+
+  const toggleSort=col=>{if(sortBy===col)setSortDir(d=>d==="desc"?"asc":"desc");else{setSortBy(col);setSortDir("desc")}};
+  const maxInt=Math.max(...analytics.inmateStats.map(i=>i.totalInteractions),1);
+  const maxScore=Math.max(...analytics.inmateStats.map(i=>i.engagementScore),1);
+
+  const tabs=[
+    {id:"dashboard",label:"Dashboard",icon:"◉"},
+    {id:"log",label:"Log Interaction",icon:"✉"},
+    {id:"people",label:"People",icon:"◎"},
+    {id:"rankings",label:"Rankings",icon:"△"},
+    {id:"grant",label:"Grant Report",icon:"◆"},
+  ];
+
+  // ── Export ──
+  const exportInteractions=()=>{
+    const rows=interactions.map(e=>{const inm=inmates.find(i=>i.id===e.inmateId);return{Date:fmtDate(e.date),Name:inm?.name||"",ID:inm?.corrlinksId||"",Type:e.type,Minutes:e.minutes,Status:e.status,FollowUp:e.followUp?"Yes":"No",Notes:e.notes||""}});
+    downloadFile(toCSV(rows,["Date","Name","ID","Type","Minutes","Status","FollowUp","Notes"]),"corrlinks_interactions.csv");
+  };
+  const exportRoster=()=>{
+    const rows=analytics.inmateStats.map(i=>({Name:i.name,ID:i.corrlinksId||"",Facility:i.facility,Interactions:i.totalInteractions,TotalMinutes:i.totalMinutes,TotalHours:i.totalHours,CompletionRate:`${i.completionRate}%`,DaysSinceLastContact:i.daysSinceLast===999?"Never":i.daysSinceLast,EngagementScore:i.engagementScore}));
+    downloadFile(toCSV(rows,["Name","ID","Facility","Interactions","TotalMinutes","TotalHours","CompletionRate","DaysSinceLastContact","EngagementScore"]),"corrlinks_roster.csv");
+  };
+
+  // ── RENDER ──
+  return React.createElement("div",{style:{background:C.bg,minHeight:"100vh"}},
+
+    // Toast
+    toast&&React.createElement("div",{className:"toast",style:{position:"fixed",top:16,right:16,background:C.ink,color:"#fff",padding:"10px 20px",borderRadius:8,fontSize:13,fontWeight:600,zIndex:1000,boxShadow:"0 4px 20px rgba(0,0,0,0.2)"}},toast),
+
+    // Header
+    React.createElement("div",{className:"no-print",style:{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 24px"}},
+      React.createElement("div",{className:"header-flex",style:{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12,maxWidth:1280,margin:"0 auto"}},
+        React.createElement("div",null,
+          React.createElement("h1",{style:{margin:0,fontSize:18,fontWeight:800,color:C.heading,fontFamily:"'Source Serif 4',Georgia,serif",display:"flex",alignItems:"center",gap:8}},
+            React.createElement("span",{style:{width:8,height:8,borderRadius:"50%",background:C.accent}}),
+            "Prison Professors",
+            React.createElement("span",{style:{fontSize:11,fontWeight:500,color:C.muted,background:C.warm,padding:"2px 8px",borderRadius:5}},"CorrLinks Tracker")),
+          React.createElement("p",{style:{margin:"2px 0 0",fontSize:12,color:C.muted}},`Celeste Blair · ${inmates.length} participants · ${interactions.length} interactions logged`)),
+        React.createElement("div",{className:"tab-bar",style:{display:"flex",gap:3,background:C.warm,borderRadius:9,padding:3}},
+          React.createElement("div",{className:"tab-bar-inner",style:{display:"flex",gap:3}},
+            tabs.map(t=>React.createElement("button",{key:t.id,onClick:()=>setTab(t.id),style:{
+              background:tab===t.id?C.surface:"transparent",color:tab===t.id?C.ink:C.muted,
+              border:tab===t.id?`1px solid ${C.border}`:"1px solid transparent",
+              borderRadius:7,padding:"6px 13px",fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",transition:"all 0.15s",whiteSpace:"nowrap"
+            }},`${t.icon} ${t.label}`)))))),
+
+    React.createElement("div",{style:{padding:"20px 24px",maxWidth:1280,margin:"0 auto"}},
+
+      // ═══ DASHBOARD ═══
+      tab==="dashboard"&&(inmates.length===0?
+        React.createElement(Card,null,React.createElement(EmptyState,{icon:"👥",title:"No participants yet",sub:"Start by adding your CorrLinks inmates to the system",
+          action:React.createElement("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
+            React.createElement(Btn,{onClick:()=>setShowAddInmate(true)},"+ Add One"),
+            React.createElement(Btn,{variant:"secondary",onClick:()=>setShowBulkAdd(true)},"Bulk Import"))}))
+        :React.createElement(React.Fragment,null,
+          React.createElement("div",{className:"grid-stats",style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:10,marginBottom:20}},
+            React.createElement(KPI,{icon:"👥",label:"Participants",value:analytics.total,color:C.ink}),
+            React.createElement(KPI,{icon:"✅",label:"Active",value:analytics.active,sub:`${analytics.participationRate}% rate`,color:C.green}),
+            React.createElement(KPI,{icon:"⚠",label:"Inactive",value:analytics.inactive,sub:`${pct(analytics.inactive,analytics.total)}% need outreach`,color:C.gold}),
+            React.createElement(KPI,{icon:"✉",label:"Interactions",value:analytics.totalInteractions,sub:`${analytics.avgPerInmate} avg/inmate`,color:C.accent}),
+            React.createElement(KPI,{icon:"⏱",label:"Total Hours",value:analytics.totalHrs,sub:`${analytics.totalMin.toLocaleString()} min`,color:C.blue}),
+            React.createElement(KPI,{icon:"🔔",label:"Follow-Ups",value:analytics.pending,color:C.red})),
+
+          React.createElement("div",{className:"grid-2col",style:{display:"grid",gridTemplateColumns:"1.5fr 1fr",gap:16,marginBottom:20}},
+            React.createElement(Card,null,
+              React.createElement("div",{style:{fontSize:13,fontWeight:700,color:C.heading,marginBottom:12,fontFamily:"'Source Serif 4',Georgia,serif"}},"Monthly Engagement Trend"),
+              analytics.monthData.length>0?
+                React.createElement(ResponsiveContainer,{width:"100%",height:200},
+                  React.createElement(AreaChart,{data:analytics.monthData},
+                    React.createElement("defs",null,React.createElement("linearGradient",{id:"ag",x1:"0",y1:"0",x2:"0",y2:"1"},
+                      React.createElement("stop",{offset:"0%",stopColor:C.accent,stopOpacity:0.15}),React.createElement("stop",{offset:"100%",stopColor:C.accent,stopOpacity:0}))),
+                    React.createElement(CartesianGrid,{strokeDasharray:"3 3",stroke:C.borderLight}),
+                    React.createElement(XAxis,{dataKey:"month",tick:{fontSize:10,fill:C.muted}}),
+                    React.createElement(YAxis,{tick:{fontSize:10,fill:C.muted}}),
+                    React.createElement(Tooltip,{contentStyle:{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,fontSize:12}}),
+                    React.createElement(Area,{type:"monotone",dataKey:"interactions",stroke:C.accent,fill:"url(#ag)",strokeWidth:2,name:"Interactions"})))
+                :React.createElement("div",{style:{color:C.muted,fontSize:13,padding:40,textAlign:"center"}},"Log interactions to see trends")),
+            React.createElement(Card,null,
+              React.createElement("div",{style:{fontSize:13,fontWeight:700,color:C.heading,marginBottom:12,fontFamily:"'Source Serif 4',Georgia,serif"}},"Participation"),
+              React.createElement(ResponsiveContainer,{width:"100%",height:160},
+                React.createElement(PieChart,null,
+                  React.createElement(Pie,{data:[{name:"Active",value:analytics.active||0},{name:"Inactive",value:analytics.inactive||0}],dataKey:"value",cx:"50%",cy:"50%",innerRadius:45,outerRadius:68,paddingAngle:3},
+                    React.createElement(Cell,{fill:C.green}),React.createElement(Cell,{fill:C.cream})),
+                  React.createElement(Tooltip,{contentStyle:{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,fontSize:12}}))),
+              React.createElement("div",{style:{textAlign:"center",fontSize:12}},
+                React.createElement("span",{style:{color:C.green,fontWeight:700}},`${analytics.active} active`),
+                React.createElement("span",{style:{color:C.faint,margin:"0 6px"}},"·"),
+                React.createElement("span",{style:{color:C.muted}},`${analytics.inactive} inactive`)))),
+
+          analytics.typeData.length>0&&React.createElement(Section,{title:"What Celeste Spends Time On",icon:"📊"},
+            React.createElement(Card,null,
+              React.createElement("div",{className:"grid-2col",style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}},
+                React.createElement(ResponsiveContainer,{width:"100%",height:Math.max(200,analytics.typeData.length*28)},
+                  React.createElement(BarChart,{data:analytics.typeData,layout:"vertical",margin:{left:110}},
+                    React.createElement(CartesianGrid,{strokeDasharray:"3 3",stroke:C.borderLight}),
+                    React.createElement(XAxis,{type:"number",tick:{fontSize:10,fill:C.muted}}),
+                    React.createElement(YAxis,{dataKey:"name",type:"category",tick:{fontSize:11,fill:C.body},width:110}),
+                    React.createElement(Tooltip,{contentStyle:{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,fontSize:12}}),
+                    React.createElement(Bar,{dataKey:"count",fill:C.accent,radius:[0,4,4,0],name:"Count"}))),
+                React.createElement("div",null,
+                  analytics.typeData.map((t,i)=>React.createElement("div",{key:t.name,style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"5px 0",borderBottom:`1px solid ${C.borderLight}`,fontSize:12}},
+                    React.createElement("div",{style:{display:"flex",alignItems:"center",gap:6}},
+                      React.createElement("span",{style:{width:7,height:7,borderRadius:2,background:RING[i%RING.length],display:"inline-block"}}),
+                      React.createElement("span",null,t.name)),
+                    React.createElement("div",{style:{display:"flex",gap:10}},
+                      React.createElement("span",{style:{fontWeight:700}},t.count),
+                      React.createElement("span",{style:{color:C.muted}},`(${pct(t.count,analytics.totalInteractions)}%)`),
+                      React.createElement("span",{style:{color:C.gold}},`${t.hours}h`))))))))
+        )),
+
+      // ═══ LOG ═══
+      tab==="log"&&React.createElement(React.Fragment,null,
+        React.createElement(Section,{title:"Log a CorrLinks Interaction",icon:"✉"},
+          React.createElement(Card,null,
+            inmates.length===0?
+              React.createElement(EmptyState,{icon:"👤",title:"Add participants first",sub:"You need at least one inmate to log interactions",
+                action:React.createElement(Btn,{onClick:()=>{setTab("people");setTimeout(()=>setShowAddInmate(true),100)}},"Go to People → Add")})
+              :React.createElement(LogInteractionForm,{inmates,onSubmit:addInteraction}))),
+        React.createElement(Section,{title:"Recent Interactions",icon:"📋",
+          actions:interactions.length>0&&React.createElement(Btn,{variant:"secondary",small:true,onClick:exportInteractions},"Export CSV")},
+          interactions.length===0?
+            React.createElement(Card,null,React.createElement(EmptyState,{icon:"📭",title:"No interactions yet",sub:"Use the form above to log your first exchange"}))
+            :React.createElement(Card,{style:{padding:0,overflow:"hidden"}},
+              React.createElement("div",{style:{overflowX:"auto"}},
+                React.createElement("table",null,
+                  React.createElement("thead",null,
+                    React.createElement("tr",{style:{background:C.warm}},
+                      ["Date","Inmate","Type","Minutes","Status","Notes",""].map(h=>
+                        React.createElement("th",{key:h,style:{padding:"10px 12px",fontWeight:600,textAlign:"left",color:C.muted,fontSize:11,textTransform:"uppercase",letterSpacing:0.4,borderBottom:`1px solid ${C.border}`}},h)))),
+                  React.createElement("tbody",null,
+                    interactions.slice(0,50).map((e,i)=>{
+                      const inm=inmates.find(im=>im.id===e.inmateId);
+                      return React.createElement("tr",{key:e.id,style:{borderBottom:`1px solid ${C.borderLight}`,background:i%2?C.bg:C.surface}},
+                        React.createElement("td",{style:{padding:"8px 12px",color:C.muted}},fmtDate(e.date)),
+                        React.createElement("td",{style:{padding:"8px 12px",fontWeight:600,color:C.ink}},inm?.name||"Unknown"),
+                        React.createElement("td",{style:{padding:"8px 12px"}},React.createElement(Pill,{bg:C.accentBg,color:C.accent},e.type)),
+                        React.createElement("td",{style:{padding:"8px 12px",fontWeight:600}},`${e.minutes}m`),
+                        React.createElement("td",{style:{padding:"8px 12px"}},React.createElement(Pill,{bg:e.status==="Completed"?C.greenBg:e.status==="Pending"?C.goldBg:C.blueBg,color:e.status==="Completed"?C.green:e.status==="Pending"?C.gold:C.blue},e.status)),
+                        React.createElement("td",{style:{padding:"8px 12px",color:C.muted,maxWidth:200,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},e.notes||"—"),
+                        React.createElement("td",{style:{padding:"8px 12px"}},React.createElement(Btn,{variant:"ghost",small:true,onClick:()=>removeInteraction(e.id)},"✕")));
+                    })),
+                )),
+              interactions.length>50&&React.createElement("div",{style:{padding:12,textAlign:"center",fontSize:12,color:C.muted}},`Showing 50 of ${interactions.length}`)))),
+
+      // ═══ PEOPLE ═══
+      tab==="people"&&React.createElement(React.Fragment,null,
+        React.createElement("div",{className:"grid-form",style:{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap",alignItems:"center"}},
+          React.createElement(Btn,{onClick:()=>setShowAddInmate(true)},"+ Add One"),
+          React.createElement(Btn,{variant:"secondary",onClick:()=>setShowBulkAdd(true)},"Bulk Import"),
+          React.createElement(Input,{placeholder:"Search name or ID...",value:searchTerm,onChange:e=>setSearchTerm(e.target.value),style:{width:220}}),
+          React.createElement(Select,{options:["All",...FACILITIES],value:filterFacility,onChange:e=>setFilterFacility(e.target.value)}),
+          React.createElement("span",{style:{fontSize:12,color:C.muted,marginLeft:"auto"}},`${filteredInmates.length} of ${inmates.length} · Click headers to sort`)),
+        inmates.length===0?
+          React.createElement(Card,null,React.createElement(EmptyState,{icon:"👥",title:"No participants yet",sub:"Add your CorrLinks inmates to start tracking",
+            action:React.createElement(Btn,{onClick:()=>setShowAddInmate(true)},"+ Add First Participant")}))
+          :React.createElement(Card,{style:{padding:0,overflow:"hidden"}},
+            React.createElement("div",{style:{overflowX:"auto"}},
+              React.createElement("table",null,
+                React.createElement("thead",null,
+                  React.createElement("tr",{style:{background:C.warm}},
+                    [{key:"name",label:"Inmate",s:false},{key:"facility",label:"Facility",s:false},{key:"totalInteractions",label:"Interactions"},{key:"totalMinutes",label:"Time"},{key:"completionRate",label:"Complete %"},{key:"daysSinceLast",label:"Last Contact"},{key:"engagementScore",label:"Score"},{key:"actions",label:"",s:false}].map(col=>
+                      React.createElement("th",{key:col.key,onClick:()=>col.s!==false&&toggleSort(col.key),style:{
+                        padding:"10px 12px",fontWeight:600,textAlign:"left",color:sortBy===col.key?C.accent:C.muted,fontSize:11,
+                        textTransform:"uppercase",letterSpacing:0.4,cursor:col.s!==false?"pointer":"default",
+                        borderBottom:`1px solid ${C.border}`,userSelect:"none"}},
+                        `${col.label} ${sortBy===col.key?(sortDir==="desc"?"▾":"▴"):""}`))),
+                React.createElement("tbody",null,
+                  filteredInmates.slice(0,80).map((inmate,i)=>
+                    React.createElement("tr",{key:inmate.id,style:{borderBottom:`1px solid ${C.borderLight}`,background:i%2?C.bg:C.surface}},
+                      React.createElement("td",{style:{padding:"8px 12px"}},
+                        React.createElement("div",{style:{fontWeight:600,color:C.ink}},inmate.name),
+                        React.createElement("div",{style:{fontSize:10,color:C.faint,fontFamily:"monospace"}},inmate.corrlinksId||"—")),
+                      React.createElement("td",{style:{padding:"8px 12px",color:C.muted,fontSize:12}},inmate.facility),
+                      React.createElement("td",{style:{padding:"8px 12px"}},
+                        React.createElement("span",{style:{fontWeight:700,color:inmate.totalInteractions>0?C.ink:C.red}},inmate.totalInteractions),
+                        React.createElement(MiniBar,{value:inmate.totalInteractions,max:maxInt,color:C.accent})),
+                      React.createElement("td",{style:{padding:"8px 12px",fontSize:12}},`${inmate.totalMinutes}m (${inmate.totalHours}h)`),
+                      React.createElement("td",{style:{padding:"8px 12px"}},
+                        React.createElement("span",{style:{color:inmate.completionRate>=60?C.green:inmate.completionRate>=30?C.gold:C.red,fontWeight:600}},
+                          inmate.totalInteractions>0?`${inmate.completionRate}%`:"—")),
+                      React.createElement("td",{style:{padding:"8px 12px"}},
+                        React.createElement(Pill,{bg:inmate.daysSinceLast>60?C.redBg:inmate.daysSinceLast>30?C.goldBg:C.greenBg,
+                          color:inmate.daysSinceLast>60?C.red:inmate.daysSinceLast>30?C.gold:C.green},
+                          inmate.daysSinceLast===999?"Never":`${inmate.daysSinceLast}d ago`)),
+                      React.createElement("td",{style:{padding:"8px 12px"}},
+                        React.createElement("span",{style:{fontWeight:800,color:C.accent}},inmate.engagementScore),
+                        React.createElement(MiniBar,{value:inmate.engagementScore,max:maxScore,color:C.purple})),
+                      React.createElement("td",{style:{padding:"8px 12px",display:"flex",gap:4}},
+                        React.createElement(Btn,{variant:"ghost",small:true,onClick:()=>setEditingInmate(inmate)},"✎"),
+                        React.createElement(Btn,{variant:"ghost",small:true,onClick:()=>{if(confirm(`Remove ${inmate.name}?`))removeInmate(inmate.id)}},"✕")))))))),
+
+      // ═══ RANKINGS ═══
+      tab==="rankings"&&React.createElement(React.Fragment,null,
+        React.createElement("div",{className:"grid-2col",style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}},
+          React.createElement(Section,{title:"Top 10 Most Engaged",icon:"🏆"},
+            React.createElement(Card,{style:{padding:0,overflow:"hidden"}},
+              analytics.top10.length===0?React.createElement(EmptyState,{icon:"🏆",title:"No data yet",sub:"Log interactions to see rankings"})
+              :analytics.top10.map((inmate,i)=>
+                React.createElement("div",{key:inmate.id,style:{display:"flex",alignItems:"center",gap:12,padding:"11px 16px",borderBottom:`1px solid ${C.borderLight}`}},
+                  React.createElement("div",{style:{width:26,height:26,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",
+                    background:i<3?[C.goldBg,C.warm,C.accentBg][i]:C.bg,
+                    color:i<3?[C.gold,C.muted,C.accent][i]:C.faint,
+                    fontSize:12,fontWeight:800,fontFamily:"'Source Serif 4',Georgia,serif"}},`#${i+1}`),
+                  React.createElement("div",{style:{flex:1}},
+                    React.createElement("div",{style:{fontWeight:700,color:C.ink,fontSize:13}},inmate.name),
+                    React.createElement("div",{style:{fontSize:10,color:C.faint}},`${inmate.facility} · ${inmate.totalInteractions} interactions · ${inmate.totalHours}h`)),
+                  React.createElement("div",{style:{fontWeight:800,color:C.accent,fontSize:18,fontFamily:"'Source Serif 4',Georgia,serif"}},inmate.engagementScore))))),
+          React.createElement(Section,{title:"Needs Re-Engagement",icon:"🚨"},
+            React.createElement(Card,{style:{padding:0,overflow:"hidden"}},
+              analytics.needsAttention.length===0?React.createElement(EmptyState,{icon:"✅",title:"Everyone's engaged!",sub:"No participants with 30+ days no contact"})
+              :analytics.needsAttention.slice(0,10).map((inmate)=>
+                React.createElement("div",{key:inmate.id,style:{display:"flex",alignItems:"center",gap:12,padding:"11px 16px",borderBottom:`1px solid ${C.borderLight}`}},
+                  React.createElement("div",{style:{width:26,height:26,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",
+                    background:inmate.daysSinceLast===999?C.redBg:C.goldBg,fontSize:12}},
+                    inmate.daysSinceLast===999?"✕":"⚠"),
+                  React.createElement("div",{style:{flex:1}},
+                    React.createElement("div",{style:{fontWeight:700,color:C.ink,fontSize:13}},inmate.name),
+                    React.createElement("div",{style:{fontSize:10,color:C.faint}},`${inmate.facility} · ${inmate.totalInteractions} total`)),
+                  React.createElement(Pill,{bg:inmate.daysSinceLast===999?C.redBg:C.goldBg,color:inmate.daysSinceLast===999?C.red:C.gold},
+                    inmate.daysSinceLast===999?"ZERO CONTACT":`${inmate.daysSinceLast}d ago`)))))),
+        analytics.zeroContact.length>0&&React.createElement(Section,{title:`Zero Contact (${analytics.zeroContact.length})`,icon:"📉"},
+          React.createElement(Card,null,
+            React.createElement("div",{style:{fontSize:12,color:C.muted,marginBottom:10}},"Enrolled but no interactions logged:"),
+            React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:5}},
+              analytics.zeroContact.map(i=>React.createElement(Pill,{key:i.id,bg:C.redBg,color:C.red},i.name))))),
+        React.createElement(Section,{title:"Engagement Score Distribution",icon:"📊"},
+          React.createElement(Card,null,
+            React.createElement(ResponsiveContainer,{width:"100%",height:200},
+              React.createElement(BarChart,{data:(()=>{
+                const b=[{range:"0",min:-Infinity,max:0,count:0},{range:"1–25",min:1,max:25,count:0},{range:"26–50",min:26,max:50,count:0},{range:"51–100",min:51,max:100,count:0},{range:"101–200",min:101,max:200,count:0},{range:"200+",min:201,max:Infinity,count:0}];
+                analytics.inmateStats.forEach(i=>{const bk=b.find(x=>i.engagementScore>=x.min&&i.engagementScore<=x.max);if(bk)bk.count++});return b})()},
+                React.createElement(CartesianGrid,{strokeDasharray:"3 3",stroke:C.borderLight}),
+                React.createElement(XAxis,{dataKey:"range",tick:{fontSize:11,fill:C.muted}}),
+                React.createElement(YAxis,{tick:{fontSize:11,fill:C.muted}}),
+                React.createElement(Tooltip,{contentStyle:{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,fontSize:12}}),
+                React.createElement(Bar,{dataKey:"count",radius:[4,4,0,0],name:"Inmates"},
+                  [C.red,C.gold,C.gold,C.green,C.blue,C.accent].map((c,i)=>React.createElement(Cell,{key:i,fill:c})))))))),
+
+      // ═══ GRANT ═══
+      tab==="grant"&&React.createElement(Section,{title:"Grant-Ready Engagement Report",icon:"◆",
+        actions:React.createElement("div",{className:"no-print",style:{display:"flex",gap:8}},
+          React.createElement(Btn,{variant:"secondary",small:true,onClick:()=>window.print()},"🖨 Print"),
+          React.createElement(Btn,{variant:"secondary",small:true,onClick:exportInteractions},"Export CSV"))},
+        React.createElement(Card,null,
+          React.createElement("div",{style:{fontSize:20,fontWeight:800,color:C.heading,fontFamily:"'Source Serif 4',Georgia,serif",marginBottom:2}},"Prison Professors — CorrLinks Engagement Summary"),
+          React.createElement("div",{style:{fontSize:12,color:C.muted,marginBottom:24}},"Report prepared by Celeste Blair · prisonprofessors.org/alumni/celeste-blair"),
+          React.createElement("div",{className:"grid-2col",style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:24,marginBottom:24}},
+            React.createElement("div",null,
+              React.createElement("div",{style:{fontSize:12,fontWeight:700,color:C.accent,marginBottom:10,textTransform:"uppercase",letterSpacing:1}},"Program Scale"),
+              [["Total Enrolled",analytics.total],["Active Participants",analytics.active],["Participation Rate",`${analytics.participationRate}%`],["Facilities Served",analytics.facilityData.length]].map(([l,v])=>
+                React.createElement("div",{key:l,style:{display:"flex",justifyContent:"space-between",padding:"7px 0",borderBottom:`1px solid ${C.borderLight}`,fontSize:13}},
+                  React.createElement("span",{style:{color:C.muted}},l),React.createElement("span",{style:{fontWeight:700,color:C.ink}},v)))),
+            React.createElement("div",null,
+              React.createElement("div",{style:{fontSize:12,fontWeight:700,color:C.green,marginBottom:10,textTransform:"uppercase",letterSpacing:1}},"Engagement Metrics"),
+              [["Total Interactions",analytics.totalInteractions],["Total Hours",analytics.totalHrs],["Avg Min / Interaction",analytics.avgMin],["Avg Interactions / Inmate",analytics.avgPerInmate],["Completion Rate",`${pct(analytics.completed,analytics.totalInteractions)}%`]].map(([l,v])=>
+                React.createElement("div",{key:l,style:{display:"flex",justifyContent:"space-between",padding:"7px 0",borderBottom:`1px solid ${C.borderLight}`,fontSize:13}},
+                  React.createElement("span",{style:{color:C.muted}},l),React.createElement("span",{style:{fontWeight:700,color:C.ink}},v))))),
+          analytics.typeData.length>0&&React.createElement("div",{style:{marginBottom:24}},
+            React.createElement("div",{style:{fontSize:12,fontWeight:700,color:C.blue,marginBottom:10,textTransform:"uppercase",letterSpacing:1}},"Services Provided"),
+            React.createElement("div",{className:"grid-3col",style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6}},
+              analytics.typeData.map(t=>React.createElement("div",{key:t.name,style:{display:"flex",justifyContent:"space-between",padding:"5px 10px",background:C.warm,borderRadius:5,fontSize:12}},
+                React.createElement("span",null,t.name),React.createElement("span",{style:{fontWeight:700}},`${t.count} (${t.hours}h)`))))),
+          React.createElement("div",{style:{padding:16,background:C.accentBg,border:`1px solid ${C.accent}33`,borderRadius:8}},
+            React.createElement("div",{style:{fontSize:12,fontWeight:700,color:C.accent,marginBottom:6}},"KEY HIGHLIGHTS FOR GRANT NARRATIVE"),
+            React.createElement("ul",{style:{margin:0,paddingLeft:18,color:C.body,fontSize:12,lineHeight:1.9}},
+              React.createElement("li",null,`Maintained active engagement with ${analytics.participationRate}% of enrolled participants (${analytics.active} of ${analytics.total})`),
+              React.createElement("li",null,`Logged ${analytics.totalHrs} total hours of direct CorrLinks-based support across ${analytics.totalInteractions} interactions`),
+              analytics.facilityData.length>0&&React.createElement("li",null,`Served participants across ${analytics.facilityData.length} federal facilities`),
+              analytics.top10.length>0&&React.createElement("li",null,`Top-performing participants averaged ${Math.round(analytics.top10.reduce((s,i)=>s+i.totalInteractions,0)/analytics.top10.length)} interactions each`))))),
+    ),
+
+    // ── MODALS ──
+    showAddInmate&&React.createElement(Modal,{title:"Add New Participant",onClose:()=>setShowAddInmate(false)},
+      React.createElement(AddInmateForm,{onSubmit:addInmate,onCancel:()=>setShowAddInmate(false)})),
+
+    editingInmate&&React.createElement(Modal,{title:`Edit: ${editingInmate.name}`,onClose:()=>setEditingInmate(null)},
+      React.createElement(EditInmateForm,{inmate:editingInmate,onSubmit:updates=>updateInmate(editingInmate.id,updates),onCancel:()=>setEditingInmate(null)})),
+
+    showBulkAdd&&React.createElement(Modal,{title:"Bulk Import Participants",onClose:()=>setShowBulkAdd(false)},
+      React.createElement(BulkAddForm,{onSubmit:bulkAddInmates,onCancel:()=>setShowBulkAdd(false)})),
+
+    showExport&&React.createElement(Modal,{title:"Export Data",onClose:()=>setShowExport(false)},
+      React.createElement("div",{style:{display:"grid",gap:12}},
+        React.createElement(Btn,{onClick:()=>{exportInteractions();setShowExport(false)},style:{padding:16,textAlign:"left"}},
+          "📋 Export All Interactions (CSV)"),
+        React.createElement(Btn,{variant:"secondary",onClick:()=>{exportRoster();setShowExport(false)},style:{padding:16,textAlign:"left"}},
+          "👥 Export Participant Roster (CSV)"),
+        React.createElement(Btn,{variant:"ghost",onClick:()=>setShowExport(false)},"Close")))
+  );
+}
+
+function BulkAddForm({onSubmit,onCancel}){
+  const[text,setText]=useState("");
+  return React.createElement("div",{style:{display:"grid",gap:12}},
+    React.createElement("div",{style:{fontSize:12,color:C.muted,lineHeight:1.6}},
+      "Paste one participant per line. Format: ",
+      React.createElement("code",{style:{background:C.warm,padding:"1px 4px",borderRadius:3}},"Name, BOP-ID, Facility"),
+      React.createElement("br",null),
+      "Example:",
+      React.createElement("br",null),
+      React.createElement("code",{style:{background:C.warm,padding:"2px 6px",borderRadius:3,fontSize:11}},"Marcus Johnson, BOP-12345, FCI Lompoc"),
+      React.createElement("br",null),
+      React.createElement("code",{style:{background:C.warm,padding:"2px 6px",borderRadius:3,fontSize:11}},"David Williams, BOP-67890, USP Atwater")),
+    React.createElement("textarea",{value:text,onChange:e=>setText(e.target.value),rows:10,placeholder:"Paste names here...",
+      style:{padding:12,borderRadius:7,border:`1.5px solid ${C.border}`,fontSize:13,fontFamily:"monospace",outline:"none",background:C.surface,color:C.ink,resize:"vertical"}}),
+    React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center"}},
+      React.createElement("span",{style:{fontSize:12,color:C.muted}},`${text.split("\n").filter(l=>l.trim()).length} lines detected`),
+      React.createElement("div",{style:{display:"flex",gap:8}},
+        React.createElement(Btn,{variant:"secondary",onClick:onCancel},"Cancel"),
+        React.createElement(Btn,{onClick:()=>text.trim()&&onSubmit(text)},"Import All"))));
+}
+
+ReactDOM.render(React.createElement(App),document.getElementById("root"));
+</script>
+</body>
+</html>
